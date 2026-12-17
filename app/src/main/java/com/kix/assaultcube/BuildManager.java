@@ -82,9 +82,15 @@ final class BuildManager {
                 return BuildResult.failure("The Android build script disappeared from the copied project.");
             }
 
+            File tempDir = new File(context.getCacheDir(), "build-tmp");
+            if (!tempDir.exists() && !tempDir.mkdirs()) {
+                return BuildResult.failure("Could not create the temporary build directory.");
+            }
+            File logFile = new File(workspace, "launcher-build.log");
             ProcessBuilder builder = new ProcessBuilder("/system/bin/sh", script.getAbsolutePath());
             builder.directory(workspace);
             builder.redirectErrorStream(true);
+            builder.redirectOutput(logFile);
             builder.environment().put("AC_TOOLCHAIN_ROOT", toolchain.getAbsolutePath());
             builder.environment().put("ANDROID_NDK_HOME", new File(toolchain, "ndk").getAbsolutePath());
             builder.environment().put("ANDROID_ABI", "armeabi-v7a");
@@ -93,13 +99,14 @@ final class BuildManager {
             builder.environment().put("CXX", clang.getAbsolutePath());
             builder.environment().put("CMAKE", cmake.getAbsolutePath());
             builder.environment().put("NINJA", ninja.getAbsolutePath());
+            String oldPath = builder.environment().get("PATH");
             builder.environment().put("PATH", new File(toolchain, "bin").getAbsolutePath()
-                    + ":" + builder.environment().get("PATH"));
-            builder.environment().put("TMPDIR", new File(context.getCacheDir(), "build-tmp").getAbsolutePath());
+                    + (oldPath == null ? "" : ":" + oldPath));
+            builder.environment().put("TMPDIR", tempDir.getAbsolutePath());
 
             Process process = builder.start();
-            String log = readOutput(process.getInputStream());
             boolean finished = process.waitFor(BUILD_TIMEOUT_MINUTES, TimeUnit.MINUTES);
+            String log = readLog(logFile);
             if (!finished) {
                 process.destroyForcibly();
                 return BuildResult.failure("Build timed out after " + BUILD_TIMEOUT_MINUTES + " minutes.\n" + log);
@@ -143,7 +150,7 @@ final class BuildManager {
         return null;
     }
 
-    private static boolean copyTree(DocumentFile source, File destination) throws Exception {
+    private boolean copyTree(DocumentFile source, File destination) throws Exception {
         if (source.isDirectory()) {
             if (!destination.exists() && !destination.mkdirs()) return false;
             DocumentFile[] children = source.listFiles();
@@ -155,14 +162,9 @@ final class BuildManager {
             return true;
         }
         if (!source.isFile()) return true;
-        try (InputStream input = source.getUri() == null ? null
-                : destinationInputPlaceholder()) {
-            // The placeholder stream is never used; SAF is opened by the resolver below.
-        } catch (Exception ignored) {
-            // Continue to the resolver-backed copy.
-        }
-        try (InputStream input = sourceContextResolver(source);
-             OutputStream output = new FileOutputStream(destination)) {
+        InputStream opened = context.getContentResolver().openInputStream(source.getUri());
+        if (opened == null) return false;
+        try (InputStream input = opened; OutputStream output = new FileOutputStream(destination)) {
             byte[] buffer = new byte[32 * 1024];
             int count;
             while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
@@ -170,22 +172,17 @@ final class BuildManager {
         return true;
     }
 
-    private InputStream sourceContextResolver(DocumentFile source) throws Exception {
-        return context.getContentResolver().openInputStream(source.getUri());
-    }
-
-    private static InputStream destinationInputPlaceholder() {
-        return InputStream.nullInputStream();
-    }
-
-    private static String readOutput(InputStream stream) throws Exception {
+    private static String readLog(File file) {
+        if (!file.isFile()) return "(No build output was produced.)";
         StringBuilder output = new StringBuilder();
         try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (output.length() < 30000) output.append(line).append('\n');
             }
+        } catch (Exception error) {
+            return "Could not read build log: " + error.getMessage();
         }
         return output.toString();
     }
