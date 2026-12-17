@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
-        <package android:name="net.cubers.assault.AssaultCube" />
+        <package android:name="com.assaultcube.android" />
     </queries>
 
     <application
