@@ -44,7 +44,7 @@ The build script must write a signed or debug-installable APK to one of:
 
 The launcher copies that APK to its private builds folder. Pressing **Install /
 Run Game** opens Android's package installer. Once installed, the launcher can
-open the AssaultCube package `net.cubers.assault.AssaultCube`.
+open the AssaultCube package `com.assaultcube.android`.
 
 ## Offline toolchain layout
 
