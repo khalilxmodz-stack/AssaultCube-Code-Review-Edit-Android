@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_PROJECT_FOLDER = 4101;
     private static final String PREFS = "launcher_settings";
     private static final String KEY_PROJECT_URI = "project_tree_uri";
-    private static final String GAME_PACKAGE = "net.cubers.assault.AssaultCube";
+    private static final String GAME_PACKAGE = "com.assaultcube.android";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Uri projectUri;
