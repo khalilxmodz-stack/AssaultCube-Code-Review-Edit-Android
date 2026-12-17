@@ -99,8 +99,7 @@ final class ProjectScanner {
         result.hasSource = result.sourceFiles > 0;
         result.hasAssets = !result.assetDirectories.isEmpty();
         result.hasAndroidBuildRecipe = result.buildFiles.contains("ac-android-build.sh")
-                || result.buildFiles.contains("android/build.sh")
-                || result.buildFiles.contains("android/CMakeLists.txt");
+                || result.buildFiles.contains("android/build.sh");
         result.valid = result.hasSource;
 
         if (!result.hasSource) {
@@ -130,8 +129,7 @@ final class ProjectScanner {
     private static boolean isBuildFile(String path) {
         String normalized = path.replace('\\', '/');
         return normalized.equals("ac-android-build.sh")
-                || normalized.equals("android/build.sh")
-                || normalized.equals("android/CMakeLists.txt");
+                || normalized.equals("android/build.sh");
     }
 
     static final class ScanResult {
